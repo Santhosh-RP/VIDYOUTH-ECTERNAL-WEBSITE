@@ -656,14 +656,14 @@ function ChatbotLauncher() {
         transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
         whileHover={{ scale: 1.08, rotate: 0 }}
         whileTap={{ scale: 0.96 }}
-        className="group relative flex h-[74px] w-[74px] items-center justify-center bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+        className="group relative flex h-[54px] w-[54px] items-center sm:h-[74px] sm:w-[74px] justify-center bg-transparent shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
       >
         <Image
           src="/chatbot-rocket-cutout.png"
           alt=""
           width={150}
           height={150}
-          className="pointer-events-none absolute -bottom-4 -right-5 h-[112px] w-[112px] max-w-none object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.4)]"
+          className="pointer-events-none absolute -bottom-3 -right-3 h-[80px] w-[80px] max-w-none sm:-bottom-4 sm:-right-5 sm:h-[112px] sm:w-[112px] object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.4)]"
         />
       </motion.button>
     </div>
