@@ -68,12 +68,12 @@ const MVF = [
   {
     icon: "vision",
     label: "Our Vision",
-    body: "Vidyouth Intelligence was founded with the vision of contributing to the India Semiconductor Mission (ISM) by developing a highly skilled, industry-ready workforce for India’s semiconductor and electronics ecosystem. Through practical, industry-driven education, expert mentorship, strategic partnerships, and continuous innovation, we aim to bridge the gap between academia and industry while supporting the national objectives of Viksit Bharat, Atmanirbhar Bharat, Make in India, Made in India, Digital India, Skill India, and the vision of transforming India into a global technology and semiconductor leader.",
+    body: "To help shape India’s future as a global leader in semiconductors by empowering a world-class, industry-ready workforce that drives innovation and strengthens the nation’s semiconductor ecosystem.",
   },
   {
     icon: "founder",
-    label: "A Note from the Founders",
-    body: "We believe that every great technological nation is built by its people. While infrastructure, research, and innovation shape industries, it is skilled professionals who transform vision into reality. India is entering a defining era in its semiconductor journey. This is an opportunity not only to manufacture technology, but to cultivate knowledge, innovation, and leadership that can inspire the world. We believe India’s greatest contribution to the global semiconductor industry will be its talent. That belief inspired the creation of Vidyouth Intelligence. Our aspiration extends beyond education. We are committed to building a collaborative ecosystem where students, academia, industry, researchers, innovators, and policymakers work together to strengthen India’s semiconductor capabilities. By nurturing globally competitive professionals and encouraging continuous learning, we aim to contribute meaningfully to the objectives of the India Semiconductor Mission (ISM) and the vision of Viksit Bharat 2047. “The future of India’s semiconductor industry will be shaped by the talent we empower today. That is the legacy we aspire to build.”",
+    label: "Founders Note",
+    body: "India’s semiconductor future will be defined not only by the technology it creates, but by the people who create it. We believe India’s greatest contribution to the global semiconductor industry will be the talent it empowers.\n\nThat belief is the foundation of Vidyouth Intelligence. By empowering people with the right opportunities, knowledge, and ambition today, we believe they will create the innovations, industries, and global impact that define India’s semiconductor future.",
   },
 ] as const;
 
@@ -99,7 +99,7 @@ function RotatingHeadline() {
     return () => clearInterval(t);
   }, []);
   return (
-    <span className="relative mt-1 block h-[1.15em] w-full overflow-hidden text-[clamp(2.1rem,4.6vw,5rem)]">
+    <span className="relative mt-1 block h-[3.45em] w-full text-[clamp(1.75rem,4.6vw,5rem)] sm:h-[2.3em]">
       <AnimatePresence mode="wait">
         <motion.span
           key={i}
@@ -107,7 +107,7 @@ function RotatingHeadline() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: "-0.55em", filter: "blur(6px)" }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute inset-0 flex items-center whitespace-nowrap"
+          className="absolute inset-0 flex items-start text-balance leading-[1.12]"
         >
           <span className="bg-gradient-to-r from-[#8fb9c5] via-[#67e8f9] to-[#38bdf8] bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(103,232,249,0.22)]">
             {HERO_PHRASES[i]}
@@ -187,12 +187,13 @@ const COLLABORATION = [
   "Placement support and hiring connections for trained students",
 ] as const;
 
-// Client-supplied credibility figures (from the reference brief).
-const TRUST_STATS = [
-  { icon: "users", value: "100+", label: "Students Trained" },
-  { icon: "handshake", value: "25+", label: "Placement Partners" },
-  { icon: "chart", value: "75%", label: "Placement Success" },
-  { icon: "mentor", value: "10+", label: "Industry Experience Mentors" },
+// What every student gets. Deliberately no counts or success rates: the
+// institute is new, so the section states commitments, not statistics.
+const TRUST_POINTS = [
+  { icon: "mentor", title: "Industry Mentors", text: "Learn from engineers who work in semiconductor design today." },
+  { icon: "labs", title: "Hands-on Projects", text: "Build real design flows on industry-standard tools, not just theory." },
+  { icon: "placement", title: "Placement Support", text: "Resume reviews, interview preparation and introductions to hiring companies." },
+  { icon: "handshake", title: "Built with Industry", text: "Delivered with KTSemicon and aligned to the India Semiconductor Mission." },
 ] as const;
 
 const CONTACT_INFO = [
@@ -248,6 +249,9 @@ const FAQS = [
     a: "No. Vidyouth is an independent edtech organization. We collaborate with KT Semicon on selected academic initiatives to enhance learning opportunities for our learners.",
   },
 ] as const;
+
+// Year of the build, IST: the matching milestone glows as the current one.
+const CURRENT_YEAR = String(new Date(Date.now() + 5.5 * 3600 * 1000).getUTCFullYear());
 
 const ISM_MILESTONES = [
   { year: "2021", text: "India Semiconductor Mission (ISM) launched under the ₹76,000 crore Semicon India Programme." },
@@ -731,13 +735,15 @@ function TopNav() {
           href="#home"
           onClick={() => setOpen(false)}
           style={{ textShadow: "0 1px 2px rgba(0,0,0,0.55)" }}
-          className="pointer-events-auto group flex items-center gap-3 text-[18px] font-semibold uppercase tracking-[0.14em] text-white"
+          className="pointer-events-auto group flex items-center gap-2.5 font-semibold uppercase text-white sm:gap-3"
         >
           <BrandBadge />
-          <span className="hidden sm:flex flex-col leading-none">
-            <span>Vidyouth</span>
-            <span className="mt-1 text-[10px] font-medium tracking-[0.2em] text-cyan-300/80">
-              INTELLIGENCE
+          {/* The two lines share one width: INTELLIGENCE is spread letter by letter
+              across the width of VIDYOUTH, so the block is a clean rectangle. */}
+          <span aria-label="Vidyouth Intelligence" className="inline-flex flex-col leading-none">
+            <span aria-hidden className="text-[16px] tracking-[0.14em] [margin-right:-0.14em] sm:text-[18px]">Vidyouth</span>
+            <span aria-hidden className="mt-[5px] flex justify-between text-[8.5px] font-medium text-cyan-300/80 sm:text-[9.5px]">
+              {"INTELLIGENCE".split("").map((ch, k) => <span key={k}>{ch}</span>)}
             </span>
           </span>
         </a>
@@ -870,7 +876,7 @@ function SectionHeader({
   titleClassName,
 }: {
   eyebrow?: string;
-  title: string;
+  title?: string;
   subtitle?: string;
   center?: boolean;
   // Replaces the default width cap; `titleClassName` is appended to the <h2>.
@@ -893,12 +899,14 @@ function SectionHeader({
           {eyebrow}
         </span>
       )}
-      <h2
-        style={{ textShadow: "0 1px 2px rgba(0,0,0,0.55), 0 8px 28px rgba(0,0,0,0.55)" }}
-        className={`mt-3 text-balance text-3xl font-bold leading-[1.05] tracking-[-0.02em] text-white md:text-[2.75rem] ${titleClassName ?? ""}`}
-      >
-        {title}
-      </h2>
+      {title && (
+        <h2
+          style={{ textShadow: "0 1px 2px rgba(0,0,0,0.55), 0 8px 28px rgba(0,0,0,0.55)" }}
+          className={`mt-3 text-balance text-3xl font-bold leading-[1.05] tracking-[-0.02em] text-white md:text-[2.75rem] ${titleClassName ?? ""}`}
+        >
+          {title}
+        </h2>
+      )}
       {subtitle && (
         <p
           style={{ textShadow: "0 1px 2px rgba(0,0,0,0.6)" }}
@@ -929,7 +937,7 @@ function HeroSection() {
           <Reveal>
             <h1
               style={{ textShadow: "0 1px 2px rgba(0,0,0,0.55), 0 12px 36px rgba(0,0,0,0.5)" }}
-              className="mt-0 max-w-[1250px] text-balance text-[clamp(3rem,4.2vw,5rem)] font-extrabold leading-[0.95] tracking-[-0.045em] text-white"
+              className="mt-0 max-w-[1250px] text-balance text-[clamp(2.4rem,4.2vw,5rem)] font-extrabold leading-[0.95] tracking-[-0.045em] text-white"
             >
               Empowering the Future of
               <RotatingHeadline />
@@ -1045,7 +1053,7 @@ function MissionVisionFounders() {
   return (
     <section
       id="about"
-      aria-label="Mission, vision and a note from the founders"
+      aria-label="Mission, vision and founders note"
       className="section-y relative w-full"
     >
       <SectionScrim />
@@ -1055,7 +1063,6 @@ function MissionVisionFounders() {
             line on desktop even if font metrics differ; it still wraps below lg. */}
         <SectionHeader
           eyebrow="About"
-          title="About Vidyouth"
           subtitle="The belief and purpose behind Vidyouth Intelligence."
           containerClassName="max-w-[920px]"
           titleClassName="lg:whitespace-nowrap"
@@ -1081,7 +1088,7 @@ function MissionVisionFounders() {
               </span>
               <div>
                 <h3 className="text-lg font-semibold tracking-[-0.01em] text-white">{b.label}</h3>
-                <p className="mt-2 text-[14px] leading-[1.7] text-[#cbd5e1]">{b.body}</p>
+                <p className="mt-2 whitespace-pre-line text-[14px] leading-[1.7] text-[#cbd5e1]">{b.body}</p>
               </div>
             </motion.div>
           ))}
@@ -1211,6 +1218,9 @@ function ProgramsSection() {
                 ))}
               </div>
             </div>
+            <p className="mx-auto mt-4 max-w-[920px] text-center text-[11px] leading-5 text-slate-400">
+              The companies listed are provided for reference only and represent organizations that hire VLSI and Embedded Systems professionals. Their inclusion does not imply any partnership, affiliation, or placement agreement with us.
+            </p>
           </div>
         </Reveal>
       </div>
@@ -1307,20 +1317,39 @@ function IsmSection() {
             ISM Milestones
           </p>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:gap-3">
-            {ISM_MILESTONES.map((milestone, index) => (
+            {ISM_MILESTONES.map((milestone, index) => {
+              const live = milestone.year === CURRENT_YEAR;
+              return (
               <div key={milestone.year} className="relative min-w-0">
                 {index < ISM_MILESTONES.length - 1 && (
                   <span className="absolute left-8 right-[-12px] top-4 hidden h-px bg-cyan-400/25 lg:block" />
                 )}
-                <div className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-cyan-300/60 bg-[#071525] text-[10px] font-bold text-cyan-100">
-                  {milestone.year.slice(2)}
-                </div>
-                <p className="mt-3 text-xs font-extrabold tracking-wide text-cyan-100">{milestone.year}</p>
+                {live ? (
+                  <div className="relative z-10 h-8 w-8">
+                    <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-emerald-400/30" />
+                    <div className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-emerald-400 bg-[#04170f] text-[11px] font-extrabold text-emerald-300 shadow-[0_0_14px_rgba(52,211,153,0.8)]"
+                         style={{ textShadow: "0 0 6px rgba(52,211,153,0.9)" }}>
+                      {milestone.year.slice(2)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-cyan-300/60 bg-[#071525] text-[10px] font-bold text-cyan-100">
+                    {milestone.year.slice(2)}
+                  </div>
+                )}
+                <p className={`mt-3 flex items-center gap-1.5 text-xs font-extrabold tracking-wide ${live ? "text-emerald-300" : "text-cyan-100"}`}>
+                  {milestone.year}
+                  {live && <span className="rounded-full border border-emerald-400/50 bg-emerald-400/10 px-1.5 py-px text-[8.5px] font-bold uppercase tracking-[0.12em] text-emerald-300">This year</span>}
+                </p>
                 <p className="mt-1 text-[10px] leading-4 text-slate-300">{milestone.text}</p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
+        <p className="mx-auto mt-6 max-w-[1000px] text-center text-[11px] leading-5 text-slate-400">
+          Vidyouth Intelligence is a private initiative that supports the vision of the India Semiconductor Mission (ISM). It is not affiliated with, endorsed by, or sponsored by the Government of India.
+        </p>
       </div>
     </section>
   );
@@ -1328,25 +1357,30 @@ function IsmSection() {
 
 type LoopNode = { n: number; a: number; t: string };
 
+// Client's sketch. Left loop (Vidyouth Intelligence) runs counter-clockwise
+// from the hub over the top and back; the right loop (national ecosystem)
+// runs clockwise. Angles leave the hub side (0° left loop, 180° right) free.
 const LOOP_LEFT: LoopNode[] = [
-  { n: 1, a: 180, t: "Student/User" },
-  { n: 2, a: 135, t: "Explore Programs" },
-  { n: 3, a: 90, t: "Select Program" },
-  { n: 4, a: 45, t: "Training" },
-  { n: 5, a: 0, t: "Projects & Labs" },
-  { n: 6, a: -45, t: "Mentorship" },
-  { n: 7, a: -90, t: "Placement" },
-  { n: 8, a: -135, t: "Career Support" },
+  { n: 1, a: 45, t: "Sign Up / Login" },
+  { n: 2, a: 90, t: "Explore Programs" },
+  { n: 3, a: 135, t: "Select Program" },
+  { n: 4, a: 180, t: "Training" },
+  { n: 5, a: -135, t: "Projects & Labs" },
+  { n: 6, a: -90, t: "Mentorship" },
+  { n: 7, a: -45, t: "Placement Support" },
 ];
 const LOOP_RIGHT: LoopNode[] = [
-  { n: 1, a: 0, t: "ISM Leadership" },
-  { n: 2, a: 52, t: "Government Mission" },
-  { n: 3, a: 103, t: "Investment" },
-  { n: 4, a: 155, t: "New Jobs" },
-  { n: 5, a: -155, t: "Talent Demand" },
-  { n: 6, a: -103, t: "Skilled Engineers" },
-  { n: 7, a: -52, t: "Industry Growth" },
+  { n: 1, a: 140, t: "ISM" },
+  { n: 2, a: 100, t: "Investments" },
+  { n: 3, a: 60, t: "Advanced Manufacturing" },
+  { n: 4, a: 20, t: "New Jobs Created" },
+  { n: 5, a: -20, t: "Skilled Talent Demand" },
+  { n: 6, a: -60, t: "Skill Development" },
+  { n: 7, a: -100, t: "Talent Supply" },
+  { n: 8, a: -140, t: "Industry Growth" },
 ];
+// Highlighted in neon green on the sketch: the alumni -> ISM hand-off and talent supply.
+const LOOP_GREEN = new Set(["ISM", "Talent Supply"]);
 
 function InfinityLoopArt() {
   const R = 145;
@@ -1454,7 +1488,7 @@ function InfinityLoopArt() {
   return (
     <div className="relative mx-auto mt-5 w-[92%] overflow-hidden">
       <svg
-        viewBox="-30 0 700 500"
+        viewBox="-48 0 736 500"
         className="h-auto w-full"
         fill="none"
         role="img"
@@ -1469,6 +1503,10 @@ function InfinityLoopArt() {
             <stop offset="60%" stopColor="rgba(52,211,153,0.10)" />
             <stop offset="100%" stopColor="rgba(52,211,153,0)" />
           </radialGradient>
+          <filter id="loop-neon" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.2" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
           <radialGradient id="loop-hub" cx="50%" cy="40%" r="65%">
             <stop offset="0%" stopColor="#0b2436" />
             <stop offset="100%" stopColor="#06101d" />
@@ -1502,15 +1540,32 @@ function InfinityLoopArt() {
         <circle cx={CL.x} cy={CL.y} r={R} fill="none" stroke="#2563eb" strokeOpacity={0.72} strokeWidth={3} />
         <circle cx={CR.x} cy={CR.y} r={R} fill="none" stroke="#16a34a" strokeOpacity={0.72} strokeWidth={3} />
 
-        {[154, 51, -102].map((a) => chevron(CL, a, "#7dd3fc", true, `lc${a}`))}
-        {[26, 129, -78].map((a) => chevron(CR, a, "#6ee7b7", false, `rc${a}`))}
+        {[112, -112, 22].map((a) => chevron(CL, a, "#7dd3fc", false, `lc${a}`))}
+        {[120, 0, -120].map((a) => chevron(CR, a, "#6ee7b7", true, `rc${a}`))}
 
         {LOOP_LEFT.map((d) => (
           <StageNode key={`l${d.n}`} c={CL} d={d} ring="#38bdf8" num="#bae6fd" label="#dbeafe" side="L" />
         ))}
-        {LOOP_RIGHT.map((d) => (
-          <StageNode key={`r${d.n}`} c={CR} d={d} ring="#34d399" num="#bbf7d0" label="#d1fae5" side="R" />
-        ))}
+        {LOOP_RIGHT.map((d) =>
+          LOOP_GREEN.has(d.t) ? (
+            <g key={`r${d.n}`} filter="url(#loop-neon)">
+              <StageNode c={CR} d={d} ring="#4ade80" num="#86efac" label="#4ade80" side="R" />
+            </g>
+          ) : (
+            <StageNode key={`r${d.n}`} c={CR} d={d} ring="#34d399" num="#bbf7d0" label="#d1fae5" side="R" />
+          )
+        )}
+        {/* Alumni feed the national ecosystem: neon-green hand-off from the hub to ISM */}
+        {(() => {
+          const ism = pos(CR, R, 140);
+          return (
+            <g filter="url(#loop-neon)">
+              <path d={`M${HUB.x + 24} ${HUB.y - 18} Q ${HUB.x + 40} ${ism.y + 30} ${ism.x - 14} ${ism.y + 9}`}
+                    stroke="#4ade80" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeDasharray="5 4" />
+              {chevron(CR, 150, "#4ade80", true, "alumni-ism")}
+            </g>
+          );
+        })()}
 
         <text x={CL.x} y={CL.y - 8} textAnchor="middle" fill="#2563eb" fontSize={15} fontWeight={900}>
           ✓
@@ -1536,8 +1591,8 @@ function InfinityLoopArt() {
         <text x={HUB.x} y={HUB.y - 2} textAnchor="middle" fill="#e0f2fe" fontSize={9} fontWeight={700}>
           ALUMNI
         </text>
-        <text x={HUB.x} y={HUB.y + 9} textAnchor="middle" fill="#e0f2fe" fontSize={9} fontWeight={700}>
-          NETWORK
+        <text x={HUB.x} y={HUB.y + 9} textAnchor="middle" fill="#e0f2fe" fontSize={7.5} fontWeight={700}>
+          COMMUNITY
         </text>
         <rect x={235} y={452} width={170} height={28} rx={7} fill="rgba(8,14,26,0.9)" stroke="#64748b" strokeOpacity={0.55} />
         <text x={320} y={464} textAnchor="middle" fill="#93c5fd" fontSize={8.5} fontWeight={800}>
@@ -1622,7 +1677,7 @@ function TrustSection() {
         {/* Stats */}
         <Reveal className="mt-6">
           <p className="font-heading text-center text-lg font-semibold tracking-[-0.01em] text-white">
-            Why Students Trust Us
+            Why Students Choose Us
           </p>
         </Reveal>
         <motion.div
@@ -1632,18 +1687,20 @@ function TrustSection() {
           viewport={{ once: true, margin: "0px 0px -10% 0px" }}
           className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
-          {TRUST_STATS.map((s) => (
+          {TRUST_POINTS.map((s) => (
             <motion.div
-              key={s.label}
+              key={s.title}
               variants={fadeUp}
               className="flex flex-col items-center rounded-2xl border border-cyan-400/12 bg-[rgba(10,15,25,0.55)] p-5 text-center"
             >
-              <Icon name={s.icon} className="h-6 w-6 text-cyan-300" />
-              <span className="font-heading mt-3 text-3xl font-semibold tracking-tight text-white">
-                {s.value}
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/[0.06] text-cyan-300">
+                <Icon name={s.icon} className="h-5 w-5" />
               </span>
-              <span className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-[#94a3b8]">
-                {s.label}
+              <span className="font-heading mt-3 text-base font-semibold tracking-tight text-white">
+                {s.title}
+              </span>
+              <span className="mt-1.5 text-[13px] leading-[1.55] text-[#94a3b8]">
+                {s.text}
               </span>
             </motion.div>
           ))}
@@ -1890,7 +1947,6 @@ function FaqSection() {
       <div className="relative mx-auto w-full max-w-[820px] px-6">
         <SectionHeader
           eyebrow="FAQ"
-          title="FAQs"
           subtitle="Find quick answers to the most common queries."
           center
         />
@@ -1957,22 +2013,38 @@ function FaqSection() {
 function SiteFooter() {
   return (
     <footer className="relative w-full border-t border-cyan-400/12 bg-[rgba(3,6,14,0.85)]">
-      <div className="mx-auto w-full max-w-[1200px] px-6 py-6">
+      <div className="mx-auto w-full max-w-[1200px] px-6 pt-6 pb-28 sm:pb-6">
         <div className="flex flex-col items-center gap-4">
           {/* Brand, with the government recognition marks directly beneath it at the
               same width, then social */}
           <div className="flex w-[min(100%,400px)] flex-col items-center gap-3">
-            <a href="#home" className="flex w-full justify-center">
-              <Image
-                src="/vidyouth-wordmark.png"
-                alt="Vidyouth Intelligence Institute Pvt. Ltd."
-                width={1000}
-                height={330}
-                priority
-                className="h-auto w-full rounded-lg bg-white"
-              />
-            </a>
-            <div className="grid w-full grid-cols-2 gap-3">
+            <div className="flex w-full flex-col items-center gap-4 rounded-2xl border border-cyan-400/15 bg-[linear-gradient(180deg,#0c1d38,#071222)] px-5 py-5">
+              <a href="#home" className="flex w-full justify-center">
+                <Image
+                  src="/vidyouth-wordmark-dark.png"
+                  alt="Vidyouth Intelligence Institute Pvt. Ltd."
+                  width={1000}
+                  height={324}
+                  priority
+                  className="h-auto w-full"
+                />
+              </a>
+              <div className="flex gap-2.5">
+                {SOCIALS.map((s) => (
+                  <a
+                    key={s.name}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.name}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-400/15 bg-[rgba(10,15,25,0.6)] text-cyan-200 transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-400/40 hover:text-white"
+                  >
+                    <Icon name={s.icon} className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            </div>
+            <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
               {RECOGNITION.map((r) => (
                 <div
                   key={r.label}
@@ -2010,22 +2082,6 @@ function SiteFooter() {
                   </span>
                 </div>
               ))}
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="flex gap-2.5">
-                {SOCIALS.map((s) => (
-                  <a
-                    key={s.name}
-                    href={s.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={s.name}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-400/15 bg-[rgba(10,15,25,0.6)] text-cyan-200 transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-400/40 hover:text-white"
-                  >
-                    <Icon name={s.icon} className="h-4 w-4" />
-                  </a>
-                ))}
-              </div>
             </div>
           </div>
 
