@@ -339,10 +339,6 @@ export default function CinematicSite() {
                 <SoundBars on={sound} /><span className="hidden sm:inline">{sound ? "Sound on" : "Sound off"}</span>
               </button>
             )}
-            <div className="hidden text-right sm:block">
-              <p className="text-white/85">{inFilm ? `Scene ${chapter.code}` : "VIDYOUTH INTELLIGENCE"}</p>
-              <p className="mt-1">{inFilm ? chapter.name : "Get in touch"}</p>
-            </div>
             <button type="button" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onClick={() => setMenu((m) => !m)}
                     className="pointer-events-auto flex h-10 w-10 flex-col items-center justify-center gap-[5px] rounded-full border border-white/20 bg-black/30 backdrop-blur lg:hidden">
               <span className={`block h-px w-4 bg-white transition-transform ${menu ? "translate-y-[3px] rotate-45" : ""}`} />
@@ -373,7 +369,6 @@ export default function CinematicSite() {
           <p className="mt-1 text-cyan-300/80">Hyderabad · India</p>
         </div>
         <div className="flex items-center gap-3">
-          <span>{String(pct).padStart(3, "0")}%</span>
           <span className="relative h-px w-20 bg-white/15 sm:w-40">
             <span className="absolute inset-y-0 left-0 bg-cyan-300 shadow-[0_0_8px_rgba(56,189,248,0.9)]" style={{ width: `${pct}%` }} />
           </span>
