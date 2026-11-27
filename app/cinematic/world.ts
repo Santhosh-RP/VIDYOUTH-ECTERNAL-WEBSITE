@@ -1,40 +1,33 @@
 /**
  * Vidyouth cinematic world — the whole scroll film, in our own Three.js code.
  *
- * Acts along a misty circuit-board corridor (camera flies -z):
- *   A  (z 0)     a premium chip (glossy package, glowing die, gold bond wires)
- *                assembles from die blocks; the blocks fly into the segmented
- *                seal ring while the particle swarm forms the Vidyouth seal
- *   B  (z -45)   three programme pedestals; the swarm becomes VLSI die ·
- *                embedded board · physical-design stack
- *   C  (z -70)   portal fly-through; the swarm becomes a globe with India lit,
- *                Hyderabad marked, partnership arcs
- *   D  (z -135)  the infinity flywheel in light (nodes light in order)
- *   E  (z -170)  an iridescent silicon wafer wrapped in a particle halo
- * One GPU swarm (swarm.ts) morphs through every act. Film look: bloom, fog
- * banks, light shafts, then grain / chromatic aberration / grading / vignette.
+ * Acts laid out along a misty circuit-board corridor (camera flies -z):
+ *   A  (z 0)     chip assembles from die blocks on pedestal rings, then the
+ *                blocks fly into the segmented seal ring; the seal forms in
+ *                particles inside a portal glow           [hero, about]
+ *   B  (z -45)   three particle sculptures on pedestals:
+ *                VLSI die · embedded board · physical-design layer stack [programs]
+ *   C  (z -70)   a glowing portal the camera flies through, then a particle
+ *                globe with India lit, Hyderabad marked and partnership arcs [ISM]
+ *   D  (z -135)  the infinity flywheel drawn in light; nodes light in order [flywheel]
+ *   E  (z -170)  a turning iridescent silicon wafer                [partners]
+ * `update(p)` takes film progress 0..1. Nothing is loaded except the seal PNG.
  */
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { createSwarm, stageAt, GLOBE } from "./swarm";
 
 export type Quality = "high" | "low";
 export type LabelAnchor = { x: number; y: number; on: boolean };
-export type WorldStats = { cam: [number, number, number]; particles: number; travel: number };
 
 const NAVY = 0x050b17;
 const FOG = 0x081a31;
 const CYAN = new THREE.Color("#38bdf8");
 const ICE = new THREE.Color("#a5f3fc");
 const NEON = new THREE.Color("#4ade80");
-const GOLD = new THREE.Color("#d9a92e");
 const PROGRAM_COLORS = ["#38bdf8", "#34d399", "#a78bfa"];
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -92,94 +85,91 @@ function circuitTexture(size: number): THREE.CanvasTexture {
   return tex;
 }
 
-/** Die layout: standard-cell rows, macros and a power grid (emissive map). */
-function dieTexture(size: number): THREE.CanvasTexture {
+/** Sample the seal's dark ink (V, lettering, rings) into a point cloud. */
+function sealPoints(img: HTMLImageElement, count: number, width: number): Float32Array {
+  const S = 220;
   const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#02060d";
-  g.fillRect(0, 0, size, size);
-  const r = rng(19);
-  const row = size / 48;
-  for (let y = 0; y < 48; y++) {
-    let x = 0;
-    while (x < size) {
-      const w = row * (0.6 + r() * 3.5);
-      g.fillStyle = `rgba(56,189,248,${0.08 + r() * 0.35})`;
-      g.fillRect(x, y * row + 1, w - 1, row - 2);
-      x += w;
+  c.width = c.height = S;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, S, S);
+  const d = g.getImageData(0, 0, S, S).data;
+  const pts: number[] = [];
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4;
+      const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      const dx = x - S / 2, dy = y - S / 2;
+      if (d[i + 3] > 140 && dx * dx + dy * dy < (S * 0.48) ** 2 && lum < 120) pts.push(x, y);
     }
   }
-  for (let k = 0; k < 7; k++) {
-    const w = size * (0.12 + r() * 0.18), h = size * (0.1 + r() * 0.16);
-    const x = r() * (size - w), y = r() * (size - h);
-    g.fillStyle = "rgba(2,6,13,0.85)";
-    g.fillRect(x, y, w, h);
-    g.strokeStyle = "rgba(165,243,252,0.8)";
-    g.lineWidth = size / 400;
-    g.strokeRect(x, y, w, h);
+  const out = new Float32Array(count * 3);
+  const r = rng(11);
+  for (let k = 0; k < count; k++) {
+    const j = Math.floor(r() * (pts.length / 2)) * 2;
+    out[k * 3] = ((pts[j] ?? S / 2) / S - 0.5) * width + (r() - 0.5) * 0.02;
+    out[k * 3 + 1] = -((pts[j + 1] ?? S / 2) / S - 0.5) * width + (r() - 0.5) * 0.02;
+    out[k * 3 + 2] = (r() - 0.5) * 0.35;
   }
-  g.strokeStyle = "rgba(165,243,252,0.35)";
-  g.lineWidth = size / 500;
-  for (let i = 0; i <= 8; i++) {
-    g.beginPath(); g.moveTo((i / 8) * size, 0); g.lineTo((i / 8) * size, size); g.stroke();
-    g.beginPath(); g.moveTo(0, (i / 8) * size); g.lineTo(size, (i / 8) * size); g.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return out;
 }
 
-/** Soft cloud sprite for fog banks / light shafts. */
-function softTexture(kind: "cloud" | "shaft"): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  if (kind === "cloud") {
-    const r = rng(33);
-    for (let k = 0; k < 26; k++) {
-      const x = 40 + r() * 176, y = 40 + r() * 176, rad = 30 + r() * 70;
-      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      gr.addColorStop(0, "rgba(255,255,255,0.22)");
-      gr.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = gr;
-      g.fillRect(0, 0, 256, 256);
+/** Fill `n` points along 3D line segments (each [x1,y1,z1,x2,y2,z2]). */
+function pointsOnSegments(segs: number[][], n: number, r: () => number, jitter = 0.015): Float32Array {
+  const lens = segs.map((s) => Math.hypot(s[3] - s[0], s[4] - s[1], s[5] - s[2]));
+  const total = lens.reduce((a, b) => a + b, 0);
+  const out = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) {
+    let t = r() * total, i = 0;
+    while (i < segs.length - 1 && t > lens[i]) { t -= lens[i]; i++; }
+    const s = segs[i], u = lens[i] ? t / lens[i] : 0;
+    out[k * 3] = s[0] + (s[3] - s[0]) * u + (r() - 0.5) * jitter;
+    out[k * 3 + 1] = s[1] + (s[4] - s[1]) * u + (r() - 0.5) * jitter;
+    out[k * 3 + 2] = s[2] + (s[5] - s[2]) * u + (r() - 0.5) * jitter;
+  }
+  return out;
+}
+const rect = (x: number, y: number, z: number, w: number, d: number): number[][] => [
+  [x, y, z, x + w, y, z], [x + w, y, z, x + w, y, z + d], [x + w, y, z + d, x, y, z + d], [x, y, z + d, x, y, z],
+];
+
+/** VLSI die: square die, routing grid, core blocks, bond pads. */
+function vlsiShape(r: () => number, n: number) {
+  const segs: number[][] = [...rect(-2, 0, -2, 4, 4), ...rect(-1.8, 0, -1.8, 3.6, 3.6)];
+  for (let i = -1.6; i <= 1.6; i += 0.4) { segs.push([i, 0.02, -1.8, i, 0.02, 1.8]); segs.push([-1.8, 0.02, i, 1.8, 0.02, i]); }
+  segs.push(...rect(-0.9, 0.05, -0.9, 1.8, 1.8), ...rect(-0.6, 0.08, -0.6, 1.2, 1.2), ...rect(-0.3, 0.1, -0.3, 0.6, 0.6));
+  for (let i = -1.7; i <= 1.7; i += 0.34) segs.push(...rect(i - 0.06, 0, -2.05, 0.12, 0.1), ...rect(i - 0.06, 0, 1.95, 0.12, 0.1));
+  return pointsOnSegments(segs, n, r);
+}
+/** Embedded board: PCB outline, MCU with pins, header rows, parts, traces. */
+function boardShape(r: () => number, n: number) {
+  const segs: number[][] = [...rect(-2.3, 0, -1.5, 4.6, 3)];
+  segs.push(...rect(-0.7, 0.12, -0.7, 1.4, 1.4), ...rect(-0.55, 0.14, -0.55, 1.1, 1.1));
+  for (let i = -0.55; i <= 0.56; i += 0.137) {
+    segs.push([i, 0.06, -0.7, i, 0.06, -0.95], [i, 0.06, 0.7, i, 0.06, 0.95], [-0.7, 0.06, i, -0.95, 0.06, i], [0.7, 0.06, i, 0.95, 0.06, i]);
+  }
+  for (let i = -2.0; i <= 2.01; i += 0.25) segs.push(...rect(i - 0.07, 0.1, 1.15, 0.14, 0.14), ...rect(i - 0.07, 0.1, 0.9, 0.14, 0.14));
+  segs.push(...rect(1.4, 0.1, -1.2, 0.6, 0.35), ...rect(-2.05, 0.1, -1.25, 0.7, 0.5));
+  for (let k = 0; k < 10; k++) { const x0 = -1.6 + r() * 3.2, z0 = -1.2 + r() * 0.4; segs.push([x0, 0.01, z0, x0, 0.01, -0.95], [x0, 0.01, -0.95, x0 * 0.3, 0.01, -0.95]); }
+  return pointsOnSegments(segs, n, r);
+}
+/** Physical design: four metal/cell layers with vias between them. */
+function layerShape(r: () => number, n: number) {
+  const segs: number[][] = [];
+  for (let L = 0; L < 4; L++) {
+    const y = L * 0.55;
+    segs.push(...rect(-2, y, -2, 4, 4));
+    for (let k = 0; k < 9; k++) {
+      const w = 0.4 + r() * 1.2, d = 0.25 + r() * 0.8;
+      segs.push(...rect(-1.9 + r() * (3.8 - w), y, -1.9 + r() * (3.8 - d), w, d));
     }
-  } else {
-    const gr = g.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, "rgba(255,255,255,0.9)");
-    gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 256, 256);
-    const side = g.createLinearGradient(0, 0, 256, 0);
-    side.addColorStop(0, "rgba(0,0,0,1)");
-    side.addColorStop(0.5, "rgba(0,0,0,0)");
-    side.addColorStop(1, "rgba(0,0,0,1)");
-    g.globalCompositeOperation = "destination-out";
-    g.fillStyle = side;
-    g.fillRect(0, 0, 256, 256);
+    if (L < 3) for (let v = 0; v < 6; v++) { const x = -1.6 + r() * 3.2, z = -1.6 + r() * 3.2; segs.push([x, y, z, x, y + 0.55, z]); }
   }
-  return new THREE.CanvasTexture(c);
+  return pointsOnSegments(segs, n, r);
 }
 
-/** Film look: chromatic aberration, grading, vignette, grain (after tone mapping). */
-const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uCA: { value: 0.0015 }, uGrain: { value: 0.06 }, uVignette: { value: 0.42 } },
-  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uCA, uGrain, uVignette; varying vec2 vUv;
-    void main() {
-      vec2 c = vUv - 0.5; float r = dot(c, c);
-      vec2 off = c * uCA * (0.4 + r * 2.5);
-      vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
-      float l = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col * vec3(0.9, 1.02, 1.1), col * vec3(1.05, 1.0, 0.95), smoothstep(0.25, 0.85, l));
-      col = (col - 0.5) * 1.07 + 0.5;
-      col *= mix(1.0, 1.0 - uVignette, smoothstep(0.12, 0.75, r * 1.7));
-      float n = fract(sin(dot(vUv * vec2(12.9898, 78.233) + fract(uTime) * 7.0, vec2(1.0))) * 43758.5453);
-      col += (n - 0.5) * uGrain;
-      gl_FragColor = vec4(col, 1.0);
-    }`,
+const latLon = (lat: number, lon: number, rad: number) => {
+  const a = (lat * Math.PI) / 180, b = (lon * Math.PI) / 180;
+  return new THREE.Vector3(Math.cos(a) * Math.sin(b) * rad, Math.sin(a) * rad, Math.cos(a) * Math.cos(b) * rad);
 };
 
 export interface World {
@@ -187,7 +177,6 @@ export interface World {
   resize(w: number, h: number): void;
   /** Screen positions of the 15 flywheel nodes + hub (for HTML labels). */
   labels(): LabelAnchor[];
-  stats(): WorldStats;
   dispose(): void;
 }
 
@@ -209,8 +198,6 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   const key = new THREE.DirectionalLight(0xcfe9ff, 1.3);
   key.position.set(-12, 20, 10);
   scene.add(key);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   // ── Ground: one long circuit corridor (flat along x≈0, hills to the sides) ─
   const traces = circuitTexture(hi ? 2048 : 1024);
@@ -224,43 +211,24 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     gp.setY(i, hills * smooth(14, 40, Math.abs(x)) - 0.2);
   }
   groundGeo.computeVertexNormals();
-  scene.add(new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x08142a, roughness: 0.85, metalness: 0.2, emissive: CYAN, emissiveMap: traces, emissiveIntensity: 0.55 })));
+  scene.add(new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({
+    color: 0x08142a, roughness: 0.85, metalness: 0.2, emissive: CYAN, emissiveMap: traces, emissiveIntensity: 0.55,
+  })));
 
   const addMat = (color: THREE.ColorRepresentation, opacity = 0) =>
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const pointsMat = (color: THREE.ColorRepresentation, size: number, vertexColors = false) =>
+    new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, vertexColors });
   const tmp = new THREE.Object3D();
 
-  // ── Atmosphere: drifting fog banks + soft light shafts ────────────────────
-  const cloudTex = softTexture("cloud"), shaftTex = softTexture("shaft");
-  const fogBanks: THREE.Mesh[] = [];
-  const rf = rng(9);
-  for (let k = 0; k < (hi ? 26 : 12); k++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 34),
-      new THREE.MeshBasicMaterial({ map: cloudTex, color: 0x3b6e9e, transparent: true, opacity: 0.05 + rf() * 0.05, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.set((rf() - 0.5) * 60, 0.6 + rf() * 2.4, 30 - rf() * 220);
-    m.userData.speed = 0.15 + rf() * 0.3;
-    scene.add(m);
-    fogBanks.push(m);
-  }
-  const shafts: THREE.Mesh[] = [];
-  [[-6, -2], [7, -38], [-8, -88], [6, -128], [-5, -166]].forEach(([x, z], i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 34),
-      new THREE.MeshBasicMaterial({ map: shaftTex, color: i % 2 ? 0x7dd3fc : 0xa5f3fc, transparent: true, opacity: 0.055, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    m.position.set(x, 14, z);
-    m.rotation.z = 0.32 * (i % 2 ? -1 : 1);
-    scene.add(m);
-    shafts.push(m);
-  });
-
-  // ═══ ACT A — premium chip → blocks fly into the seal ring ═══════════════
+  // ═══ ACT A — chip → seal ring → particle seal ═══════════════════════════
   const actA = new THREE.Group();
   scene.add(actA);
   const coreLight = new THREE.PointLight(CYAN, 0, 30, 1.6);
   coreLight.position.set(0, 2, 0);
   actA.add(coreLight);
   const ringMats: THREE.MeshBasicMaterial[] = [];
-  [3.6, 4.9, 6.4, 8.4].forEach((rad, i) => {
+  [3.2, 4.6, 6.2, 8.2].forEach((rad, i) => {
     const m = addMat(i % 2 ? ICE : CYAN);
     ringMats.push(m);
     const ring = new THREE.Mesh(new THREE.RingGeometry(rad, rad + (i === 0 ? 0.08 : 0.045), 160), m);
@@ -268,54 +236,18 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     ring.position.y = 0.02 + i * 0.002;
     actA.add(ring);
   });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.18, 96),
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.3, 0.18, 96),
     new THREE.MeshStandardMaterial({ color: 0x0c1c36, roughness: 0.4, metalness: 0.7, emissive: CYAN, emissiveIntensity: 0.05 }));
   disc.position.y = 0.09;
   actA.add(disc);
+  const substrateMat = new THREE.MeshStandardMaterial({ color: 0x0a1426, roughness: 0.35, metalness: 0.85, emissive: CYAN, emissiveIntensity: 0.02, transparent: true });
+  const substrate = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.22, 5.4), substrateMat);
+  substrate.position.y = 0.4;
+  actA.add(substrate);
 
-  // Package: glossy rounded body, die window with glowing layout, gold wires + leads
-  const chipShell = new THREE.Group();
-  actA.add(chipShell);
-  const pkgMat = new THREE.MeshPhysicalMaterial({ color: 0x0a1322, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.18, envMap: envTex, envMapIntensity: 0.9, transparent: true });
-  const pkg = new THREE.Mesh(new RoundedBoxGeometry(6.2, 0.5, 6.2, 4, 0.14), pkgMat);
-  pkg.position.y = 0.43;
-  chipShell.add(pkg);
-  const dieTex = dieTexture(hi ? 1024 : 512);
-  const dieMat = new THREE.MeshStandardMaterial({ color: 0x0b1a2e, metalness: 0.6, roughness: 0.3, emissive: CYAN, emissiveMap: dieTex, emissiveIntensity: 0, envMap: envTex, transparent: true });
-  const die = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 2.6), dieMat);
-  die.position.y = 0.71;
-  chipShell.add(die);
-  const wireGeos: THREE.BufferGeometry[] = [];
-  for (let side = 0; side < 4; side++) {
-    for (let k = 0; k < 12; k++) {
-      const t = -1.1 + (k / 11) * 2.2;
-      const pts = [new THREE.Vector3(1.3, 0.74, t), new THREE.Vector3(1.85, 1.15, t * 1.35), new THREE.Vector3(2.45, 1.0, t * 1.75), new THREE.Vector3(2.92, 0.7, t * 2.05)];
-      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, hi ? 0.016 : 0.022, 6, false);
-      g.rotateY((side * Math.PI) / 2);
-      wireGeos.push(g);
-    }
-  }
-  const goldMat = new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.26, envMap: envTex, envMapIntensity: 1.2, emissive: GOLD, emissiveIntensity: 0, transparent: true });
-  const wires = new THREE.Mesh(mergeGeometries(wireGeos), goldMat);
-  chipShell.add(wires);
-  wireGeos.forEach((g) => g.dispose());
-  const leads = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.05, 0.6), goldMat, 16 * 4);
-  for (let s = 0; s < 4; s++) {
-    for (let k = 0; k < 16; k++) {
-      const off = (k - 7.5) * 0.36;
-      tmp.position.set(s < 2 ? off : (s === 2 ? 1 : -1) * 3.35, 0.3, s < 2 ? (s === 0 ? 1 : -1) * 3.35 : off);
-      tmp.rotation.set(0, s < 2 ? 0 : Math.PI / 2, 0);
-      tmp.scale.set(1, 1, 1);
-      tmp.updateMatrix();
-      leads.setMatrixAt(s * 16 + k, tmp.matrix);
-    }
-  }
-  chipShell.add(leads);
-
-  // Die blocks that assemble onto the package, then fly into the seal ring
   const N = 10, COUNT = N * N;
-  const blockMat = new THREE.MeshPhysicalMaterial({ color: 0x15304f, roughness: 0.25, metalness: 0.7, clearcoat: 0.6, envMap: envTex, envMapIntensity: 0.6, emissive: CYAN, emissiveIntensity: 0.18 });
-  const blocks = new THREE.InstancedMesh(new RoundedBoxGeometry(0.44, 0.18, 0.44, 2, 0.04), blockMat, COUNT);
+  const blockMat = new THREE.MeshStandardMaterial({ color: 0x15304f, roughness: 0.3, metalness: 0.75, emissive: CYAN, emissiveIntensity: 0.18 });
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.44, 0.2, 0.44), blockMat, COUNT);
   blocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   actA.add(blocks);
   const r = rng(3);
@@ -333,7 +265,7 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   });
   for (let i = 0; i < COUNT; i++) {
     const gx = (i % N) - (N - 1) / 2, gz = Math.floor(i / N) - (N - 1) / 2;
-    chipPos.push(new THREE.Vector3(gx * 0.48, 0.8, gz * 0.48));
+    chipPos.push(new THREE.Vector3(gx * 0.48, 0.62, gz * 0.48));
     const th = r() * Math.PI * 2, ph = 0.3 + r() * 1.0, rad = 9 + r() * 16;
     scatter.push(new THREE.Vector3(Math.cos(th) * Math.sin(ph) * rad, 3 + Math.cos(ph) * rad * 0.6 + r() * 6, Math.sin(th) * Math.sin(ph) * rad));
     scatterRot.push(new THREE.Euler(r() * 6, r() * 6, r() * 6));
@@ -344,6 +276,20 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     ringScale.push(slot.len ? Math.max(1, slot.len / 0.44) * 0.92 : 0.001);
     delay.push(clamp01((Math.abs(gx) + Math.abs(gz)) / 10) * 0.45 + r() * 0.12);
   }
+  const pinMat = new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: 0.25, metalness: 1, emissive: CYAN, emissiveIntensity: 0 });
+  const PINS = 14;
+  const pins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.06, 0.5), pinMat, PINS * 4);
+  for (let s = 0; s < 4; s++) {
+    for (let k = 0; k < PINS; k++) {
+      const off = (k - (PINS - 1) / 2) * 0.34;
+      tmp.position.set(s < 2 ? off : (s === 2 ? 1 : -1) * 2.92, 0.34, s < 2 ? (s === 0 ? 1 : -1) * 2.92 : off);
+      tmp.rotation.set(0, s < 2 ? 0 : Math.PI / 2, 0);
+      tmp.scale.set(1, 1, 1);
+      tmp.updateMatrix();
+      pins.setMatrixAt(s * PINS + k, tmp.matrix);
+    }
+  }
+  actA.add(pins);
   const portalAMat = addMat(ICE);
   const portalA = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.05, 16, 220), portalAMat);
   portalA.position.y = RING_Y;
@@ -352,32 +298,67 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   const halo = new THREE.Mesh(new THREE.RingGeometry(5.3, 6.4, 160), haloMat);
   halo.position.y = RING_Y;
   actA.add(halo);
+  const SEAL_N = hi ? 9000 : 4000;
+  const sealTarget = sealImg ? sealPoints(sealImg, SEAL_N, 4.2) : new Float32Array(SEAL_N * 3);
+  const sealFrom = new Float32Array(SEAL_N * 3);
+  const rs = rng(21);
+  for (let k = 0; k < SEAL_N; k++) {
+    const th = rs() * Math.PI * 2, ph = Math.acos(2 * rs() - 1), rad = 6 + rs() * 10;
+    sealFrom[k * 3] = Math.sin(ph) * Math.cos(th) * rad;
+    sealFrom[k * 3 + 1] = Math.cos(ph) * rad * 0.6;
+    sealFrom[k * 3 + 2] = Math.sin(ph) * Math.sin(th) * rad;
+  }
+  const sealGeo = new THREE.BufferGeometry();
+  const sealPos = new Float32Array(SEAL_N * 3);
+  sealGeo.setAttribute("position", new THREE.BufferAttribute(sealPos, 3));
+  const sealMat = pointsMat(ICE, hi ? 0.035 : 0.05);
+  const seal = new THREE.Points(sealGeo, sealMat);
+  seal.position.y = RING_Y;
+  actA.add(seal);
 
-  // ═══ ACT B — programme pedestals (the swarm forms the sculptures) ════════
+  // ═══ ACT B — three programme sculptures on pedestals ════════════════════
   const actB = new THREE.Group();
   actB.position.set(0, 0, -45);
   scene.add(actB);
-  const pedRingMats: THREE.MeshBasicMaterial[] = [];
-  PROGRAM_COLORS.forEach((hex, i) => {
+  const PROG_N = hi ? 6500 : 2800;
+  const sculptures: { pts: THREE.Points; from: Float32Array; to: Float32Array; pos: Float32Array; mat: THREE.PointsMaterial; ringMat: THREE.MeshBasicMaterial }[] = [];
+  [vlsiShape, boardShape, layerShape].forEach((shape, i) => {
     const g = new THREE.Group();
     g.position.set((i - 1) * 9, 0, 0);
     actB.add(g);
-    const color = new THREE.Color(hex);
+    const color = new THREE.Color(PROGRAM_COLORS[i]);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.25, 72),
-      new THREE.MeshPhysicalMaterial({ color: 0x0c1c36, roughness: 0.3, metalness: 0.75, clearcoat: 0.8, envMap: envTex, envMapIntensity: 0.6, emissive: color, emissiveIntensity: 0.06 }));
+      new THREE.MeshStandardMaterial({ color: 0x0c1c36, roughness: 0.35, metalness: 0.75, emissive: color, emissiveIntensity: 0.06 }));
     ped.position.y = 0.12;
     g.add(ped);
     const ringMat = addMat(color);
-    pedRingMats.push(ringMat);
     [2.9, 3.6].forEach((rad) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(rad, rad + 0.05, 128), ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.03;
       g.add(ring);
     });
+    const rr = rng(40 + i);
+    const to = shape(rr, PROG_N);
+    const from = new Float32Array(PROG_N * 3);
+    for (let k = 0; k < PROG_N; k++) {
+      const th = rr() * Math.PI * 2, ph = Math.acos(2 * rr() - 1), rad = 4 + rr() * 7;
+      from[k * 3] = Math.sin(ph) * Math.cos(th) * rad;
+      from[k * 3 + 1] = Math.abs(Math.cos(ph)) * rad * 0.7 + 1;
+      from[k * 3 + 2] = Math.sin(ph) * Math.sin(th) * rad;
+    }
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(PROG_N * 3);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const mat = pointsMat(color, hi ? 0.04 : 0.055);
+    const pts = new THREE.Points(geo, mat);
+    pts.position.y = 2.2;
+    pts.rotation.x = 0.55;
+    g.add(pts);
+    sculptures.push({ pts, from, to, pos, mat, ringMat });
   });
 
-  // ═══ ACT C — portal + globe furniture (marker, arcs) ═════════════════
+  // ═══ ACT C — portal + globe ═══════════════════════════════════════════
   const actC = new THREE.Group();
   scene.add(actC);
   const portalCMats: THREE.MeshBasicMaterial[] = [];
@@ -390,15 +371,28 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     actC.add(ring);
     portalRings.push(ring);
   });
+  const GLOBE_R = 6;
   const globe = new THREE.Group();
-  globe.position.copy(GLOBE.pos);
-  globe.rotation.copy(GLOBE.rot);
+  globe.position.set(0, 5, -95);
   actC.add(globe);
-  const latLon = (lat: number, lon: number, rad: number) => {
-    const a = (lat * Math.PI) / 180, b = (lon * Math.PI) / 180;
-    return new THREE.Vector3(Math.cos(a) * Math.sin(b) * rad, Math.sin(a) * rad, Math.cos(a) * Math.cos(b) * rad);
-  };
-  const hydPos = latLon(17.385, 78.4867, GLOBE.R * 1.012);
+  const G_N = hi ? 9000 : 4200;
+  const gPos = new Float32Array(G_N * 3), gCol = new Float32Array(G_N * 3);
+  const indiaDir = latLon(22, 79, 1).normalize();
+  const base = new THREE.Color("#1d6fa8"), lit = new THREE.Color("#4ade80");
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let k = 0; k < G_N; k++) {
+    const y = 1 - (k / (G_N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = golden * k;
+    const v = new THREE.Vector3(Math.cos(th) * rad, y, Math.sin(th) * rad);
+    gPos.set([v.x * GLOBE_R, v.y * GLOBE_R, v.z * GLOBE_R], k * 3);
+    const c = base.clone().lerp(lit, smooth(0.965, 0.995, v.dot(indiaDir)));
+    gCol.set([c.r, c.g, c.b], k * 3);
+  }
+  const globeGeo = new THREE.BufferGeometry();
+  globeGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3));
+  globeGeo.setAttribute("color", new THREE.BufferAttribute(gCol, 3));
+  const globeMat = pointsMat(0xffffff, hi ? 0.05 : 0.07, true);
+  globe.add(new THREE.Points(globeGeo, globeMat));
+  const hydPos = latLon(17.385, 78.4867, GLOBE_R * 1.01);
   const hydMat = new THREE.MeshBasicMaterial({ color: NEON, transparent: true, opacity: 0 });
   const hyd = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), hydMat);
   hyd.position.copy(hydPos);
@@ -408,18 +402,20 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   hydRing.position.copy(hydPos);
   hydRing.lookAt(hydPos.clone().multiplyScalar(2));
   globe.add(hydRing);
+  // Partnership arcs from Hyderabad to semiconductor hubs (ISM: global partnerships)
   const HUBS: [number, number][] = [[37.4, -122.0], [24.8, 121.0], [35.7, 139.7], [37.3, 127.0], [1.35, 103.8], [51.4, 5.5], [48.1, 11.6]];
   const arcMat = new THREE.LineBasicMaterial({ color: NEON, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const arcs: THREE.Line[] = [];
   HUBS.forEach(([la, lo]) => {
-    const a = hydPos.clone(), b = latLon(la, lo, GLOBE.R * 1.012);
-    const mid = a.clone().add(b).normalize().multiplyScalar(GLOBE.R * (1.25 + a.distanceTo(b) / 30));
+    const a = hydPos.clone(), b = latLon(la, lo, GLOBE_R * 1.01);
+    const mid = a.clone().add(b).normalize().multiplyScalar(GLOBE_R * (1.25 + a.distanceTo(b) / 30));
     const geo = new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(a, mid, b).getPoints(80));
     geo.setDrawRange(0, 0);
     const line = new THREE.Line(geo, arcMat);
     globe.add(line);
     arcs.push(line);
   });
+  globe.rotation.set(0.34, (-79 * Math.PI) / 180, 0);
 
   // ═══ ACT D — infinity flywheel in light ═══════════════════════════════
   const actD = new THREE.Group();
@@ -439,6 +435,7 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   const tubeLMat = addMat("#3b82f6"), tubeRMat = addMat("#22c55e");
   actD.add(new THREE.Mesh(new THREE.TubeGeometry(loopL, 240, 0.07, 8, false), tubeLMat));
   actD.add(new THREE.Mesh(new THREE.TubeGeometry(loopR, 240, 0.07, 8, false), tubeRMat));
+  // left lobe runs over the top from the hub; right lobe runs clockwise from ISM (top)
   const nodeT = [
     ...Array.from({ length: 7 }, (_, k) => (3 * Math.PI) / 2 - (k + 1) * (Math.PI / 8)),
     ...Array.from({ length: 8 }, (_, k) => Math.PI / 2 - (k + 1) * (Math.PI / 9)),
@@ -466,6 +463,8 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   const actE = new THREE.Group();
   actE.position.set(0, 3.2, -170);
   scene.add(actE);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const waferMat = new THREE.MeshPhysicalMaterial({
     color: 0x8aa3c2, metalness: 0.9, roughness: 0.2, envMap: envTex, envMapIntensity: 0.5,
     iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 620], transparent: true, opacity: 0,
@@ -473,21 +472,16 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   const wafer = new THREE.Group();
   actE.add(wafer);
   wafer.add(new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.12, 160), waferMat));
-  const wdMat = new THREE.MeshPhysicalMaterial({ color: 0x1b3556, metalness: 0.8, roughness: 0.25, envMap: envTex, envMapIntensity: 0.45, iridescence: 0.8, emissive: CYAN, emissiveIntensity: 0.07, transparent: true, opacity: 0 });
+  const dieMat = new THREE.MeshPhysicalMaterial({ color: 0x1b3556, metalness: 0.8, roughness: 0.25, envMap: envTex, envMapIntensity: 0.45, iridescence: 0.8, emissive: CYAN, emissiveIntensity: 0.07, transparent: true, opacity: 0 });
   const dieSpots: THREE.Vector3[] = [];
   for (let x = -4.5; x <= 4.5; x += 0.62) for (let z = -4.5; z <= 4.5; z += 0.62) if (x * x + z * z < 4.55 * 4.55) dieSpots.push(new THREE.Vector3(x, 0.08, z));
-  const wdies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.04, 0.56), wdMat, dieSpots.length);
-  dieSpots.forEach((v, i) => { tmp.position.copy(v); tmp.rotation.set(0, 0, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); wdies.setMatrixAt(i, tmp.matrix); });
-  wafer.add(wdies);
+  const dies = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.04, 0.56), dieMat, dieSpots.length);
+  dieSpots.forEach((v, i) => { tmp.position.copy(v); tmp.rotation.set(0, 0, 0); tmp.scale.set(1, 1, 1); tmp.updateMatrix(); dies.setMatrixAt(i, tmp.matrix); });
+  wafer.add(dies);
   wafer.rotation.x = 0.55;
   const waferLight = new THREE.PointLight(0xbfe9ff, 0, 40, 1.5);
   waferLight.position.set(3, 8, 6);
   actE.add(waferLight);
-
-  // ── The morphing swarm ────────────────────────────────────────────────────
-  const swarm = createSwarm(hi ? 150000 : 45000, sealImg);
-  swarm.uniforms.uSize.value = hi ? 1.25 : 1.6;
-  scene.add(swarm.points);
 
   // ── Dust along the whole corridor ─────────────────────────────────────────
   const DUST = hi ? 4200 : 1800;
@@ -496,7 +490,7 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
   for (let k = 0; k < DUST; k++) { dp[k * 3] = (rd() - 0.5) * 70; dp[k * 3 + 1] = rd() * 22; dp[k * 3 + 2] = 40 - rd() * 250; }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dp, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: hi ? 0.05 : 0.07, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: hi ? 0.05 : 0.07, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(dust);
 
   // ── Camera keyframes [p, position, look-at]; eased Catmull-Rom between them
@@ -543,17 +537,14 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const BLOOM_BASE = hi ? 0.8 : 0.7;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM_BASE, 0.5, 0.32);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), hi ? 0.8 : 0.7, 0.5, 0.32);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  const film = new ShaderPass(FilmShader);
-  composer.addPass(film);
 
   const q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   const v = new THREE.Vector3(), from = new THREE.Vector3(), look = new THREE.Vector3(), sc = new THREE.Vector3(), proj = new THREE.Vector3();
   const anchors: LabelAnchor[] = nodeMeshes.map(() => ({ x: 0, y: 0, on: false }));
-  let lastP = 0, lastTravel = 0;
+  let lastP = 0;
 
   function update(p: number, time: number, pointer: { x: number; y: number }) {
     lastP = p;
@@ -561,7 +552,7 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     const pa = clamp01(p / 0.3);
     actA.visible = p < 0.36;
     if (actA.visible) {
-      const assemble = smooth(0.03, 0.34, pa), toRing = smooth(0.42, 0.7, pa);
+      const assemble = smooth(0.03, 0.34, pa), toRing = smooth(0.42, 0.7, pa), sealIn = smooth(0.62, 0.9, pa);
       for (let i = 0; i < COUNT; i++) {
         const ta = easeInOut(clamp01((assemble - delay[i] * 0.6) / 0.62));
         const tr = easeInOut(clamp01((toRing - delay[i] * 0.45) / 0.7));
@@ -584,44 +575,61 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
       }
       blocks.instanceMatrix.needsUpdate = true;
       blockMat.emissiveIntensity = 0.16 + assemble * 0.3 - toRing * 0.22;
-      const shell = clamp01(assemble * 1.6);
-      pkgMat.opacity = shell;
-      chipShell.visible = shell > 0.01;
-      // the die lights up once the blocks lift off it; gold wires glint
-      dieMat.opacity = shell;
-      dieMat.emissiveIntensity = 0.25 * assemble + 1.4 * smooth(0.4, 0.6, pa) * (0.85 + 0.15 * Math.sin(time * 3));
-      goldMat.opacity = shell;
-      goldMat.emissiveIntensity = 0.08 + 0.12 * Math.sin(time * 1.4);
+      const shell = clamp01(assemble * 1.4) * (1 - toRing);
+      substrateMat.opacity = shell;
+      substrate.visible = pins.visible = shell > 0.01;
+      pinMat.emissiveIntensity = 0.6 * smooth(0.25, 0.36, pa) * (1 - toRing);
       coreLight.intensity = 18 * assemble * (1 - toRing * 0.6);
       ringMats.forEach((m, i) => { m.opacity = (0.15 + 0.5 * assemble) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(time * 1.6 - i * 0.9))) * (1 - toRing * 0.5); });
       portalAMat.opacity = smooth(0.55, 0.75, pa) * (0.55 + 0.2 * Math.sin(time * 2.2));
       haloMat.opacity = smooth(0.58, 0.8, pa) * 0.07;
       portalA.rotation.z = time * 0.08;
+      sealMat.opacity = sealIn * 0.85;
+      const se = easeInOut(sealIn);
+      for (let k = 0; k < SEAL_N; k++) {
+        const w = Math.sin(time * 1.3 + k * 0.37) * 0.015 * se;
+        sealPos[k * 3] = sealFrom[k * 3] + (sealTarget[k * 3] - sealFrom[k * 3]) * se + w;
+        sealPos[k * 3 + 1] = sealFrom[k * 3 + 1] + (sealTarget[k * 3 + 1] - sealFrom[k * 3 + 1]) * se + w;
+        sealPos[k * 3 + 2] = sealFrom[k * 3 + 2] + (sealTarget[k * 3 + 2] - sealFrom[k * 3 + 2]) * se;
+      }
+      sealGeo.attributes.position.needsUpdate = true;
+      seal.rotation.y = Math.sin(time * 0.35) * 0.12 * se;
     }
 
-    // ── Act B pedestals glow as the swarm forms each sculpture ──
+    // ── Act B: each sculpture forms as the camera reaches its pedestal ──
     actB.visible = p > 0.26 && p < 0.58;
-    if (actB.visible) pedRingMats.forEach((m, i) => { m.opacity = (0.15 + 0.55 * smooth(0.33 + i * 0.04, 0.385 + i * 0.04, p)) * (0.7 + 0.3 * Math.sin(time * 1.8 + i)); });
+    if (actB.visible) {
+      sculptures.forEach((s, i) => {
+        const f = easeInOut(smooth(0.33 + i * 0.04, 0.385 + i * 0.04, p));
+        s.mat.opacity = 0.2 + 0.75 * f;
+        s.ringMat.opacity = (0.15 + 0.55 * f) * (0.7 + 0.3 * Math.sin(time * 1.8 + i));
+        for (let k = 0; k < s.pos.length; k++) s.pos[k] = s.from[k] + (s.to[k] - s.from[k]) * f;
+        s.pts.geometry.attributes.position.needsUpdate = true;
+        s.pts.rotation.y = time * 0.18 + i;
+      });
+    }
 
-    // ── Act C: portal + globe furniture ──
+    // ── Act C: portal + globe ──
     actC.visible = p > 0.44 && p < 0.76;
     if (actC.visible) {
       const pg = smooth(0.46, 0.53, p);
       portalCMats.forEach((m, i) => { m.opacity = pg * (0.7 - i * 0.2) * (0.8 + 0.2 * Math.sin(time * 2 + i)); });
       portalRings.forEach((rg, i) => { rg.rotation.z = time * (0.1 + i * 0.05) * (i % 2 ? -1 : 1); });
+      globeMat.opacity = smooth(0.49, 0.555, p) * 0.9;
       hydMat.opacity = smooth(0.57, 0.6, p);
       hydRingMat.opacity = hydMat.opacity * (0.5 + 0.5 * Math.sin(time * 3));
       hydRing.scale.setScalar(1 + 0.6 * ((time * 0.8) % 1));
       arcMat.opacity = smooth(0.6, 0.64, p) * 0.9;
       const grow = smooth(0.6, 0.68, p);
       arcs.forEach((a, i) => a.geometry.setDrawRange(0, Math.floor(81 * clamp01(grow * 1.4 - i * 0.06))));
+      globe.rotation.y = (-79 * Math.PI) / 180 + Math.sin(time * 0.25) * 0.18 + (p - 0.6) * 0.8;
     }
 
     // ── Act D: flywheel lights up in order ──
     actD.visible = p > 0.66 && p < 0.9;
     if (actD.visible) {
       const tIn = smooth(0.7, 0.74, p);
-      tubeLMat.opacity = tubeRMat.opacity = tIn * 0.6;
+      tubeLMat.opacity = tubeRMat.opacity = tIn * 0.85;
       const litN = smooth(0.74, 0.82, p) * 15;
       nodeMats.forEach((m, i) => { m.opacity = tIn * (i < litN ? 0.95 : 0.25); });
       hubMat.opacity = tIn * (0.45 + 0.35 * Math.sin(time * 2));
@@ -632,23 +640,19 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
 
     // ── Act E: wafer ──
     actE.visible = p > 0.8;
-    const waferRot = time * 0.15;
     if (actE.visible) {
       const wIn = smooth(0.84, 0.88, p);
-      waferMat.opacity = wdMat.opacity = wIn;
+      waferMat.opacity = dieMat.opacity = wIn;
       waferLight.intensity = wIn * 2.2;
-      wafer.rotation.y = waferRot;
+      wafer.rotation.y = time * 0.15;
     }
 
-    // ── Atmosphere ──
-    fogBanks.forEach((m) => { m.rotation.z = time * 0.01 * m.userData.speed; });
-    shafts.forEach((s, i) => { (s.material as THREE.MeshBasicMaterial).opacity = 0.04 + 0.025 * Math.sin(time * 0.4 + i * 1.7); });
     dust.rotation.y = Math.sin(time * 0.05) * 0.02;
     dust.position.y = Math.sin(time * 0.2) * 0.4;
 
-    // ── Camera ──
     sample(camPts, p, camera.position);
     sample(lookPts, p, look);
+    // Upright phones: the loop stands vertically (see resize); lift the view with it
     if (vw < vh) {
       const dW = smooth(0.69, 0.73, p) * (1 - smooth(0.83, 0.86, p));
       camera.position.z += 3 * dW;
@@ -659,24 +663,6 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     camera.position.y += pointer.y * 0.35;
     camera.lookAt(look);
     camera.updateMatrixWorld();
-    shafts.forEach((s) => { s.rotation.y = Math.atan2(camera.position.x - s.position.x, camera.position.z - s.position.z); });
-
-    // ── Swarm morph + film transitions ──
-    const st = stageAt(p);
-    const su = swarm.uniforms;
-    su.uFrom.value = st.from;
-    su.uTo.value = st.to;
-    su.uMix.value = st.mix;
-    su.uTime.value = time;
-    su.uWaferRot.value = waferRot;
-    su.uPortrait.value = vw < vh ? 1 : 0;
-    su.uFocus.value = camera.position.distanceTo(look);
-    su.uOpacity.value = 0.55 + 0.45 * smooth(0.0, 0.06, p);
-    lastTravel = st.travel;
-    bloom.strength = BLOOM_BASE + 0.35 * st.travel;
-    film.uniforms.uTime.value = time;
-    film.uniforms.uCA.value = 0.0014 + 0.0075 * st.travel;
-
     composer.render();
   }
 
@@ -691,16 +677,11 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     return anchors;
   }
 
-  function stats(): WorldStats {
-    return { cam: [camera.position.x, camera.position.y, camera.position.z], particles: swarm.count, travel: lastTravel };
-  }
-
   function resize(w: number, h: number) {
     vw = w; vh = h;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     bloom.resolution.set(hi ? w : w / 2, hi ? h : h / 2);
-    swarm.uniforms.uPixelRatio.value = renderer.getPixelRatio();
     camera.aspect = w / h;
     camera.fov = w < h ? 58 : 42;
     // Portrait: stand the infinity loop upright (Vidyouth cycle on top) so it fits
@@ -716,7 +697,7 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     pmrem.dispose();
     envTex.dispose();
     renderer.dispose();
-    [traces, dieTex, cloudTex, shaftTex].forEach((t) => t.dispose());
+    traces.dispose();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();
@@ -725,5 +706,5 @@ export function createWorld(canvas: HTMLCanvasElement, quality: Quality, sealImg
     });
   }
 
-  return { update, resize, labels, stats, dispose };
+  return { update, resize, labels, dispose };
 }
